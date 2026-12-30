@@ -21,13 +21,18 @@ class PackageTests(unittest.TestCase):
         self.work = tempfile.TemporaryDirectory(prefix="harbor-package-test-")
         self.addCleanup(self.work.cleanup)
         self.directory = pathlib.Path(self.work.name)
-        self.binary = self.directory / "harbor"
+        self.binary = self.directory / "debian"
         # Packaging contract fixture; native runner/service trials are separate.
         self.payload = b"\x7fELF" + bytes(14) + (183).to_bytes(2,"little") + bytes(44)
         self.binary.write_bytes(self.payload)
+        self.standalone = self.directory / "standalone"
+        self.standalone.mkdir()
+        self.offline = self.payload + b"build\t-tags=harbor_lmdb\n"
+        (self.standalone / "harbor").write_bytes(self.offline)
+        (self.standalone / "THIRD_PARTY_NOTICES.txt").write_bytes(b"The OpenLDAP Public License")
 
     def test_debian_archive_is_readable_and_contains_launchers_and_notices(self):
-        deb, installer = builder.build("0.1.0-alpha.4", "arm64", self.binary, self.directory)
+        deb, installer = builder.build("0.1.0-alpha.4", "arm64", self.binary, self.directory, self.standalone)
         members = subprocess.check_output(["ar","-t",str(deb)],text=True).splitlines()
         # BSD ar exposes the System V trailing name delimiter; GNU ar removes it.
         self.assertEqual([name.rstrip('/') for name in members],["debian-binary","control.tar.xz","data.tar.xz"])
@@ -36,6 +41,8 @@ class PackageTests(unittest.TestCase):
         control = subprocess.check_output(["ar","-p",str(deb),control_name.rstrip('/')])
         with tarfile.open(fileobj=io.BytesIO(control)) as archive:
             fields = archive.extractfile("./control").read().decode()
+            deps = next(line for line in fields.splitlines() if line.startswith("Depends: "))
+            self.assertIn("lmdb-utils", deps.removeprefix("Depends: ").split(", "))
             self.assertIn("Architecture: arm64\n",fields)
             self.assertIn("Version: 0.1.0~alpha.4\n",fields)
             self.assertEqual(archive.getmember("./prerm").mode,0o755)
@@ -59,9 +66,11 @@ class PackageTests(unittest.TestCase):
         self.assertIn("administrator approval",help_text)
 
     def test_run_contains_the_same_cli_and_desktop_integration(self):
-        _, installer = builder.build("0.1.0", "arm64", self.binary, self.directory)
+        _, installer = builder.build("0.1.0", "arm64", self.binary, self.directory, self.standalone)
         payload = installer.read_bytes().split(b'__HARBOR_ARCHIVE_BELOW__\n', 1)[1]
         with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as archive:
+            self.assertEqual(archive.extractfile("./harbor").read(), self.offline)
+            self.assertIn(b"The OpenLDAP Public License", archive.extractfile("./THIRD_PARTY_NOTICES.txt").read())
             for name in ('system-install.sh', 'harbor.desktop', 'harbor.svg'):
                 self.assertIsNotNone(archive.extractfile('./' + name))
 
@@ -145,14 +154,33 @@ class PackageTests(unittest.TestCase):
 
     def test_architecture_mismatch_creates_no_installable_artifact(self):
         with self.assertRaisesRegex(ValueError,"architecture"):
-            builder.build("0.1.0", "amd64", self.binary, self.directory)
+            builder.build("0.1.0", "amd64", self.binary, self.directory, self.standalone)
         self.assertEqual(list(self.directory.glob("*.deb")),[])
 
+    def test_standalone_needs_its_own_architecture_matched_runner_and_notices(self):
+        for runner, notice in [(self.payload, b"The OpenLDAP Public License"),
+                               (self.offline, b"missing license"),
+                               (self.offline[:18] + b"\x3e\x00" + self.offline[20:], b"The OpenLDAP Public License")]:
+            (self.standalone / "harbor").write_bytes(runner)
+            (self.standalone / "THIRD_PARTY_NOTICES.txt").write_bytes(notice)
+            with self.assertRaises(ValueError):
+                builder.build("0.1.0", "arm64", self.binary, self.directory, self.standalone)
+        self.assertFalse(list(self.directory.glob("*.run")))
+
+    def test_lmdb_source_checksum_precedes_extraction(self):
+        spec = importlib.util.spec_from_file_location("build_lmdb", ROOT / "scripts/build-lmdb.py")
+        lmdb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lmdb)
+        cache = self.directory / "cache.tar.gz"
+        cache.write_bytes(b"damaged")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            lmdb.sources(cache, self.directory)
+
     def test_existing_output_is_preserved(self):
-        deb, _ = builder.build("0.1.0", "arm64", self.binary, self.directory)
+        deb, _ = builder.build("0.1.0", "arm64", self.binary, self.directory, self.standalone)
         original = deb.read_bytes()
         with self.assertRaisesRegex(ValueError,"already exists"):
-            builder.build("0.1.0", "arm64", self.binary, self.directory)
+            builder.build("0.1.0", "arm64", self.binary, self.directory, self.standalone)
         self.assertEqual(deb.read_bytes(),original)
 
     def test_icon_recipe_uses_private_tools_and_stops_after_compile_failure(self):
@@ -207,7 +235,7 @@ test -d "$5"
         with tarfile.open(source) as archive:
             names = set(archive.getnames())
             self.assertEqual(archive.extractfile("harbor-0.1.0/AGENTS.md").read(), (ROOT / "AGENTS.md").read_bytes())
-            for entry in ["packaging/macos/Harbor.swift","packaging/macos/Info.plist","packaging/macos/Harbor.icns","packaging/macos/build-app.sh","packaging/linux/harbor.desktop","packaging/linux/system-install.sh","packaging/linux/preinst","packaging/linux/prerm","packaging/linux/postinst","scripts/build-linux.py","scripts/test_installation_packages.py","internal/installation/installation.go"]:
+            for entry in ["packaging/macos/Harbor.swift","packaging/macos/Info.plist","packaging/macos/Harbor.icns","packaging/macos/build-app.sh","packaging/linux/harbor.desktop","packaging/linux/system-install.sh","packaging/linux/preinst","packaging/linux/prerm","packaging/linux/postinst","scripts/build-linux.py","scripts/build-lmdb.py","scripts/test_installation_packages.py","internal/installation/installation.go"]:
                 self.assertIn("harbor-0.1.0/"+entry,names)
             self.assertFalse(any(".harbor-work" in entry or ".tools" in entry or "node_modules" in entry for entry in names))
 

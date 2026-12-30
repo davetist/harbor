@@ -38,6 +38,11 @@ func TestNativeCompact(t *testing.T) {
 	if dir == "" {
 		t.Skip("set HARBOR_LMDB_TOOLS to qualified native LMDB utilities")
 	}
+	testNativeCompact(t, dir)
+}
+
+func testNativeCompact(t *testing.T, dir string) {
+	t.Helper()
 	for _, mode := range []string{"success", "changed", "guard", "inspection", "archive"} {
 		t.Run(mode, func(t *testing.T) {
 			ex, st, s, _ := utilityMappingExecutor(t)

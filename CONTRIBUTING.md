@@ -20,6 +20,8 @@ python3 scripts/test_installation_packages.py
 
 Run Go test packages serially (`-p 1`): their runtime helpers share the preferred HTTP ports while probing and launching. Keep the race detector enabled. This prevents fixture instances from competing for those ports without omitting any packages or assertions.
 
+For a full release build with `scripts/build-release.sh VERSION`, put the official Zig 0.15.2 distribution on PATH for static Linux LMDB helpers. Mac app builds only require the Apple SDK and Clang in addition to the usual Go, Node and Python tools. The first build fetches pinned LMDB source into `.tools/` and verifies its SHA-256 before use. Native builds test the embedded tools on a disposable event database. Cross-built Mac CLI archives made on Linux use external utilities. Published Mac disk images always build on macOS.
+
 For installation changes, rebuild the runner and opt into a disposable OS-service trial with `HARBOR_NATIVE_INSTALL_TEST=1 HARBOR_INSTALL_BINARY="$PWD/dist/harbor" go test -v ./internal/installation -run TestNativeServiceLifecycle`. Supplying `HARBOR_INSTALL_UPGRADE_BINARY` adds a native replacement trial. The test creates a unique service and temporary empty registry, then verifies data-preserving removal. Keep clean-machine download/manual macOS approval, privileged package-manager and actual boot-without-login checks separate. Build the Mac shell with `HARBOR_GO=go sh packaging/macos/build-app.sh VERSION`; see [macOS distribution](docs/macos-distribution.md).
 
 For UI changes, install Chromium into the project cache and run browser checks:

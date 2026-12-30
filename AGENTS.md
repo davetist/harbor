@@ -104,7 +104,8 @@ The current Mac distribution has no Developer ID signing or notarization and may
 **System Settings → Privacy & Security → Open Anyway** on first launch; follow
 [the macOS approval instructions](docs/installation.md#allow-harbor-on-macos).
 Linux packages need a working systemd user session. The `.deb` depends on
-xdg-utils, Zenity, and pkexec; the `.run` needs those tools for desktop actions.
+xdg-utils, Zenity, pkexec and lmdb-utils. The `.run` needs xdg-utils, Zenity
+and pkexec for desktop actions. The `.run` and Mac app include the LMDB tools.
 Both formats enable user lingering for boot without login and may request
 administrator approval. The `.run` also requests approval for its system files.
 The `.run` requires `sudo`, `runuser`, `flock`, `sha256sum`, and a working user

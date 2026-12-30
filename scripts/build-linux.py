@@ -44,17 +44,23 @@ def ar_member(name, contents):
     return header.encode("ascii") + contents + (b"\n" if len(contents) % 2 else b"")
 
 
-def build(version, arch, binary, destination):
+def build(version, arch, binary, destination, standalone):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
         raise ValueError("Invalid version")
     if arch not in ("amd64", "arm64"):
         raise ValueError("Unsupported Debian architecture")
+    standalone = pathlib.Path(standalone)
     payload = pathlib.Path(binary).read_bytes()
-    if payload[:4] != b"\x7fELF":
-        raise ValueError("Linux packaging needs an ELF runner")
-    machine = int.from_bytes(payload[18:20], "little")
-    if machine != {"amd64": 62, "arm64": 183}[arch]:
-        raise ValueError("Runner architecture does not match package architecture")
+    offline = (standalone / "harbor").read_bytes()
+    offline_notices = (standalone / "THIRD_PARTY_NOTICES.txt").read_bytes()
+    for runner in (payload, offline):
+        if runner[:4] != b"\x7fELF":
+            raise ValueError("Linux packaging needs an ELF runner")
+        if int.from_bytes(runner[18:20], "little") != {"amd64": 62, "arm64": 183}[arch]:
+            raise ValueError("Runner architecture does not match package architecture")
+    tag = b"build\t-tags=harbor_lmdb\n"
+    if tag in payload or tag not in offline or b"The OpenLDAP Public License" not in offline_notices:
+        raise ValueError("Standalone runner requires bundled LMDB utilities and notices")
     destination = pathlib.Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     deb = destination / f"harbor-{version}-linux-{arch}.deb"
@@ -67,7 +73,7 @@ Section: net
 Priority: optional
 Architecture: {arch}
 Maintainer: Harbor contributors <harbor@users.noreply.github.com>
-Depends: systemd, xdg-utils, zenity, pkexec
+Depends: systemd, xdg-utils, zenity, pkexec, lmdb-utils
 Installed-Size: {(len(payload) + 1023) // 1024}
 Homepage: https://github.com/davetist/harbor
 Description: A self-hosted Urbit ship runner
@@ -96,14 +102,14 @@ Description: A self-hosted Urbit ship runner
         for name, contents in [("debian-binary", b"2.0\n"), ("control.tar.xz", tar_bytes(controls, "xz")), ("data.tar.xz", tar_bytes(data, "xz"))]:
             output.write(ar_member(name, contents))
     archive = tar_bytes([
-        ("./harbor", payload, 0o755, None),
+        ("./harbor", offline, 0o755, None),
         ("./install.sh", (ROOT / "packaging/linux/install.sh").read_bytes(), 0o755, None),
         ("./uninstall.sh", (ROOT / "packaging/linux/uninstall.sh").read_bytes(), 0o755, None),
         ("./system-install.sh", (ROOT / "packaging/linux/system-install.sh").read_bytes(), 0o755, None),
         ("./harbor.desktop", (ROOT / "packaging/linux/harbor.desktop").read_bytes(), 0o644, None),
         ("./harbor.svg", (ROOT / "web/public/harbor-logo.svg").read_bytes(), 0o644, None),
         ("./LICENSE", (ROOT / "LICENSE").read_bytes(), 0o644, None),
-        ("./THIRD_PARTY_NOTICES.txt", notices.read_bytes(), 0o644, None),
+        ("./THIRD_PARTY_NOTICES.txt", offline_notices, 0o644, None),
     ], "gz")
     checksum = hashlib.sha256(archive).hexdigest()
     header = f"""#!/bin/sh
@@ -136,7 +142,7 @@ __HARBOR_ARCHIVE_BELOW__
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        raise SystemExit("usage: build-linux.py VERSION ARCH BINARY OUTPUT_DIRECTORY")
+    if len(sys.argv) != 6:
+        raise SystemExit("usage: build-linux.py VERSION ARCH DEBIAN_BINARY OUTPUT_DIRECTORY STANDALONE_DIRECTORY")
     for artifact in build(*sys.argv[1:]):
         print(artifact)

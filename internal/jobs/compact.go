@@ -43,10 +43,11 @@ func (e *Executor) compact(ctx context.Context, j *model.Job, backups string) er
 	if ship.RuntimeVersion != "Vere "+vr.StableVersion {
 		return errors.New("compaction requires the supported Vere runtime")
 	}
-	tools, err := database.FindTools()
+	tools, cleanup, err := database.PrepareTools()
 	if err != nil {
 		return err
 	}
+	defer cleanup()
 	if err = e.supervisor.ValidatePier(ship, false); err != nil {
 		return err
 	}

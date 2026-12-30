@@ -28,6 +28,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Install pinned cross compiler for static Linux LMDB tools
+        run: |
+          echo 'ziglang==0.15.2 --hash=sha256:806316453d1ede7174ed3fefb8e5348154629089c3bb5fe812dfd0e172fac130' > "$RUNNER_TEMP/zig-requirements.txt"
+          python3 -m pip install --only-binary=:all: --require-hashes --no-deps --target "$RUNNER_TEMP/compiler" -r "$RUNNER_TEMP/zig-requirements.txt"
+          echo "$RUNNER_TEMP/compiler/ziglang" >> "$GITHUB_PATH"
       - name: Build source, binary archives and Linux DEB/RUN installers
         run: HARBOR_GO=go scripts/build-release.sh "$RELEASE_VERSION"
       # Runtime helper packages share preferred HTTP ports during launch.

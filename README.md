@@ -63,7 +63,7 @@ The default Harbor listener is IPv4 `0.0.0.0:18789`; each ship start tries HTTP 
 
 Automatic maintenance starts enabled on the measured hardware/runtime/loom profiles; other profiles start paused with an explanation. Existing schedules keep their settings. See [maintenance](docs/maintenance.md).
 
-Harbor flags repeated maintenance skips, rapid database growth and stale readers. [Offline event compaction](docs/maintenance.md#offline-event-compaction) preserves event history and verifies a recovery export before replacement. The optional compaction action requires native LMDB utilities.
+Harbor flags repeated maintenance skips, rapid database growth and stale readers. [Offline event compaction](docs/maintenance.md#offline-event-compaction) preserves event history and verifies a recovery export before replacement. Current installers supply the LMDB utilities automatically. Compaction remains a manual action.
 
 Tailscale, mounting/formatting drives, certificates and network policy remain external. Harbor does not configure them.
 

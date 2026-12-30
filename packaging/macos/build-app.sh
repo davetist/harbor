@@ -24,7 +24,7 @@ trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 app="$stage/image/Harbor.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 for app_arch in arm64 amd64; do
- CGO_ENABLED=0 GOOS=darwin GOARCH="$app_arch" "$build_go" build -trimpath -buildvcs=false -ldflags "-X main.version=$app_version" -o "$stage/runner-$app_arch" ./cmd/harbor
+ CGO_ENABLED=0 GOOS=darwin GOARCH="$app_arch" python3 scripts/build-lmdb.py "$app/Contents/Resources/THIRD_PARTY_NOTICES.txt" "$build_go" -trimpath -buildvcs=false -ldflags "-X main.version=$app_version" -o "$stage/runner-$app_arch" ./cmd/harbor
  case "$app_arch" in arm64) swift_arch=arm64;; amd64) swift_arch=x86_64;; esac
  xcrun swiftc -parse-as-library -O -module-cache-path "$PWD/.tools/swift-module-cache" -target "$swift_arch-apple-macosx13.0" packaging/macos/Harbor.swift packaging/macos/HarborIcon.swift -o "$stage/app-$app_arch" -framework AppKit -framework WebKit
 done
@@ -34,7 +34,7 @@ python3 - "$app_version" packaging/macos/Info.plist "$app/Contents/Info.plist" <
 import pathlib,sys
 pathlib.Path(sys.argv[3]).write_text(pathlib.Path(sys.argv[2]).read_text().replace('HARBOR_NUMERIC_VERSION',sys.argv[1].split('-')[0]).replace('HARBOR_VERSION',sys.argv[1]))
 PY
-cp packaging/macos/Harbor.icns LICENSE dist/THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/"
+cp packaging/macos/Harbor.icns LICENSE "$app/Contents/Resources/"
 # Apple Silicon executables need local ad-hoc signatures; no certificate is used.
 codesign --force --sign - "$app/Contents/Resources/harbor"
 codesign --force --sign - "$app"

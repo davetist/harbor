@@ -1,6 +1,6 @@
 # macOS distribution
 
-Harbor's distribution is a universal **Harbor.app** inside a drag-to-Applications disk image. Building requires macOS with Xcode command-line tools, Go 1.27.2+, Node 24.x and Python 3. Installing the built app needs none of these development tools.
+Harbor's distribution is a universal **Harbor.app** inside a drag-to-Applications disk image. Building requires macOS with Xcode command-line tools, Go 1.27.5+, Node 24.x and Python 3. Installing the built app needs none of these development tools.
 
 Harbor is distributed without Developer ID signing or Apple notarization. First launch requires a manual macOS approval when the download is quarantined.
 
@@ -26,7 +26,7 @@ Replace `VERSION` with an unused release version. The builder writes the app, di
 HARBOR_GO=go sh packaging/macos/build-app.sh VERSION
 ```
 
-The builder compiles Intel/Apple Silicon Go runners and AppKit/WebKit shells, combines them with `lipo`, includes the existing Harbor icon and license notices, and creates the `.dmg` with an Applications shortcut and first-launch instructions. Output directories are immutable. The Mac app registers the same per-user LaunchAgent used by the CLI installer; the ship runner lives outside the app bundle and survives window close or interface quit.
+The builder verifies the pinned LMDB source archive and uses Clang to compile and ad-hoc sign the two native utilities for each CPU. It embeds them in the matching runner. The builder compiles Intel/Apple Silicon Go runners and AppKit/WebKit shells, combines them with `lipo`, includes the existing Harbor icon and license notices, and creates the `.dmg` with an Applications shortcut and first-launch instructions. Output directories are immutable. The Mac app registers the same per-user LaunchAgent used by the CLI installer; the ship runner lives outside the app bundle and survives window close or interface quit.
 
 The app icon is rendered from the vector mark in `packaging/macos/HarborIcon.swift` at every standard and Retina icon size. The menu bar uses the same mark as a template image, which macOS colors for the current menu-bar appearance. To regenerate `Harbor.icns` after changing the mark:
 

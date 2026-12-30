@@ -96,12 +96,18 @@ requires a stopped ship with no pending work or recovery hold. It keeps
 both the current checkpoint and the complete event history. It can take
 considerable time and disk bandwidth. Avoid overlapping backup work.
 
-Monitoring is built in. Compaction additionally requires compatible native
-OpenLDAP LMDB utilities `mdb_copy` and `mdb_dump` on the runner host.
-Install the distribution's `lmdb-utils` package on Debian or Ubuntu, or
-the `lmdb` formula on macOS. Harbor checks trusted installation directories
-and never runs a tool selected by an HTTP client. For a group-writable
-package prefix, copy the two trusted executables into a private directory
+Monitoring is built in. Current installers supply the native OpenLDAP LMDB
+utilities `mdb_copy` and `mdb_dump` for compaction. APT installs `lmdb-utils`
+with the Debian package. The Mac app and standalone Linux installer embed
+both tools in the runner. A manual compaction extracts them into a fresh
+private folder under the runner user's home and removes it when finished.
+That home must be trusted, writable and allow execution. No tools run
+against the live database during monitoring.
+
+For older releases and unbundled source builds, install `lmdb-utils` on
+Debian or Ubuntu, or the `lmdb` formula on macOS. Harbor checks trusted
+installation directories and never runs a tool selected by an HTTP client.
+For a group-writable package prefix, copy both tools into a private folder
 owned by the runner user. For example, after installing the macOS formula,
 run the following as the Harbor user.
 
@@ -110,9 +116,9 @@ install -d -m 700 "$HOME/.local/lib/harbor/lmdb"
 install -m 755 "$(brew --prefix lmdb)/bin/mdb_copy" "$(brew --prefix lmdb)/bin/mdb_dump" "$HOME/.local/lib/harbor/lmdb/"
 ```
 
-The runner checks /usr/bin, /opt/homebrew/bin, /usr/local/bin and the
+An unbundled runner checks `/usr/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and the
 private directory above. Setting `HARBOR_LMDB_TOOLS` in the runner's
-environment selects a single absolute directory instead. Use utilities
+environment selects a single absolute directory and overrides bundled tools. Use utilities
 from the same release and update private copies when updating LMDB.
 
 Harbor requires a supported Vere runtime and a regular-file pier. It takes

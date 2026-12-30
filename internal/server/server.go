@@ -107,18 +107,17 @@ func (s *Server) routes() {
 			fail(w, 500, "storage", "Unable to read ships.")
 			return
 		}
-		_, toolErr := database.FindTools()
+		tools := database.ToolsAvailable()
 		views := make([]shipView, 0, len(v))
 		for _, ship := range v {
-			views = append(views, s.withHealth(r.Context(), ship, toolErr == nil))
+			views = append(views, s.withHealth(r.Context(), ship, tools))
 		}
 		respond(w, 200, views)
 	})
 	s.mux.HandleFunc("GET /api/v1/ships/{id}", func(w http.ResponseWriter, r *http.Request) {
 		v, ok := s.ship(w, r)
 		if ok {
-			_, err := database.FindTools()
-			respond(w, 200, s.withHealth(r.Context(), v, err == nil))
+			respond(w, 200, s.withHealth(r.Context(), v, database.ToolsAvailable()))
 		}
 	})
 	s.mux.HandleFunc("DELETE /api/v1/ships/{id}", s.removeShip)
