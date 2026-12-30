@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS occurrences (id TEXT PRIMARY KEY, schedule_id TEXT NO
  UNIQUE(schedule_id, scheduled_for), FOREIGN KEY(schedule_id) REFERENCES schedules(id), FOREIGN KEY(job_id) REFERENCES jobs(id) DEFERRABLE INITIALLY DEFERRED);
 CREATE TABLE IF NOT EXISTS backups (id TEXT PRIMARY KEY,ship_id TEXT NOT NULL,archive_path TEXT NOT NULL UNIQUE,created_at TIMESTAMP NOT NULL,verified INTEGER NOT NULL,FOREIGN KEY(ship_id) REFERENCES ships(id));
 CREATE TABLE IF NOT EXISTS pending_registrations (id TEXT PRIMARY KEY,job_id TEXT NOT NULL UNIQUE,payload TEXT NOT NULL CHECK(json_valid(payload)));
+CREATE TABLE IF NOT EXISTS ship_health (ship_id TEXT PRIMARY KEY REFERENCES ships(id) ON DELETE CASCADE, payload TEXT NOT NULL CHECK(json_valid(payload)));
+CREATE INDEX IF NOT EXISTS maintenance_history ON jobs(ship_id,kind,sequence DESC);
 CREATE INDEX IF NOT EXISTS jobs_dispatch ON jobs(phase,sequence);
 CREATE TABLE IF NOT EXISTS job_log_chunks (job_id TEXT NOT NULL,output BLOB NOT NULL,FOREIGN KEY(job_id) REFERENCES jobs(id));
 CREATE INDEX IF NOT EXISTS job_log_lookup ON job_log_chunks(job_id);

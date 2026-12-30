@@ -9,5 +9,5 @@ export function State({ value }: { value: ShipState }) {
   return <span className={`ship-state ${value}`}><i/>{labels[value]}</span>
 }
 export function ErrorMessage({ message }: { message: string }) { return message ? <p className="error" role="alert">{message}</p> : null }
-export const operationNames = { start: 'Start', stop: 'Stop', pack: 'Pack', meld: 'Meld', roll: 'Roll', chop: 'Chop', update: 'Update runtime', replay: 'Replay', backup: 'Export pier' }
+export const operationNames = { start: 'Start', stop: 'Stop', pack: 'Pack', meld: 'Meld', roll: 'Roll', chop: 'Chop', update: 'Update runtime', replay: 'Replay', backup: 'Export pier', compact: 'Compact database' }
 export function formatBytes(bytes?: number) { if (bytes === undefined) return 'Not measured'; return bytes > 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB` }

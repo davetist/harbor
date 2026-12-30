@@ -29,6 +29,12 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm --prefix web ci
       - run: HARBOR_GO=go scripts/build.sh
+      - name: Exercise offline compaction with native LMDB utilities
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lmdb-utils
+          echo "HARBOR_LMDB_TOOLS=/usr/bin" >> "$GITHUB_ENV"
       # Runtime helper packages share preferred HTTP ports during launch.
       - run: go test -race -p 1 ./...
       - run: go vet ./...

@@ -30,7 +30,7 @@ export class APIClient implements HarborClient {
     if (file) { const data = new FormData(); data.append('file', file); const upload = await this.request<{uploadId: string}>(`/uploads/${request.importArchive ? 'archive' : 'keyfile'}`, 'POST', data); request = { ...request, uploadId: upload.uploadId } }
     try { return (await this.request<{ jobId: string }>(`/onboarding/${request.mode}`, 'POST', request)).jobId } catch (error) { if (request.uploadId && !request.importArchive) await this.request(`/uploads/${request.uploadId}`, 'DELETE').catch(() => undefined); throw error }
   }
-  async action(id: string, operation: Operation) { return (await this.request<{jobId: string}>(`/ships/${id}/${operation}`, 'POST', {})).jobId }
+  async action(id: string, operation: Operation) { return (await this.request<{jobId: string}>(`/ships/${id}/${operation}`, 'POST', operation === 'compact' ? { confirm: true } : {})).jobId }
   job(id: string) { return this.request<Job>(`/jobs/${id}`) }
   schedules(id: string) { return this.request<Schedule[]>(`/ships/${id}/schedules`) }
   saveSchedule(schedule: Schedule) { return this.request<void>(`/ships/${schedule.shipId}/schedules`, 'PUT', schedule) }

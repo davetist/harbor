@@ -57,6 +57,9 @@ func (e *Executor) Submit(ctx context.Context, r model.JobRequest) (model.ID, er
 	if err != nil {
 		return "", err
 	}
+	if r.Kind == "compact" && (r.Trigger != "manual" || !canCompact(ship)) {
+		return "", errCompactOffline
+	}
 	if ship.PierDeletionIdentity != "" {
 		return "", errors.New("Pier deletion is pending. Confirm permanent deletion again to finish removal.")
 	}

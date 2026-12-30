@@ -57,3 +57,77 @@ Compaction precedes Roll because Vere copies the current snapshot into the new e
 Pi measurements used its SD card. External SSD/HDD timings remain unmeasured; an external drive does not add RAM. Checks follow the actual pier volume, while performance and failure behavior need validation on the intended drive.
 
 See [validation and limitations](validation.md).
+
+## Database health and skipped schedules
+
+Harbor checks registered ships on startup and once a minute while the runner
+is active. The ship list flags concerns. **Overview** and **Maintenance**
+show the reasons, and the runner logs new warnings. Checks work without an
+open browser or external database tools.
+
+* Two consecutive skipped runs of the same enabled schedule raise a warning.
+  The count comes from job history. Unrelated jobs do not reset it. A
+  successful manual run of that operation clears it. Intentional stops and
+  the normal low-pressure Meld skip break the streak. A pause hides the alert.
+  Inspect the reason and the paired Roll result before changing any schedule.
+* A warning appears when the latest event database grows by at least 1 GiB
+  within an observation window of up to an hour, reaches 80% of its recorded
+  virtual map, or has at least 512 MiB and 25% of its pages outside the
+  current database trees. Harbor resets the growth baseline on rotation or
+  shrinkage. Unused space is an estimate. The map is a capacity limit, and
+  the checkpoint and older event logs are separate files.
+* Harbor samples the newest numbered epoch's two LMDB headers and catalog.
+  On a running ship it also checks active transaction slots in supported
+  reader tables for vanished processes. A live but slow reader can still pin
+  old pages. Review long-running copies, failed backups and their timeout
+  handling. Stop the faulty backup before a graceful ship restart. Avoid
+  deleting lock files or attaching incompatible LMDB tools to a live ship.
+
+The monitor does not alter reader tables, terminate processes, change
+resource limits or trigger automatic compaction. Unsupported layouts and
+incomplete measurements appear as unavailable. Check the most recent
+sample after a minute if the ship has just started.
+
+## Offline event compaction
+
+Use **Stop ship** on Overview, then **Maintenance → Compact database…**.
+Confirm the operation and leave Harbor running. Compaction is manual and
+requires a stopped ship with no pending work or recovery hold. It keeps
+both the current checkpoint and the complete event history. It can take
+considerable time and disk bandwidth. Avoid overlapping backup work.
+
+Monitoring is built in. Compaction additionally requires compatible native
+OpenLDAP LMDB utilities `mdb_copy` and `mdb_dump` on the runner host.
+Install the distribution's `lmdb-utils` package on Debian or Ubuntu, or
+the `lmdb` formula on macOS. Harbor checks trusted installation directories
+and never runs a tool selected by an HTTP client. For a group-writable
+package prefix, copy the two trusted executables into a private directory
+owned by the runner user. For example, after installing the macOS formula,
+run the following as the Harbor user.
+
+```sh
+install -d -m 700 "$HOME/.local/lib/harbor/lmdb"
+install -m 755 "$(brew --prefix lmdb)/bin/mdb_copy" "$(brew --prefix lmdb)/bin/mdb_dump" "$HOME/.local/lib/harbor/lmdb/"
+```
+
+The runner checks /usr/bin, /opt/homebrew/bin, /usr/local/bin and the
+private directory above. Setting `HARBOR_LMDB_TOOLS` in the runner's
+environment selects a single absolute directory instead. Use utilities
+from the same release and update private copies when updating LMDB.
+
+Harbor requires a supported Vere runtime and a regular-file pier. It takes
+the Harbor and Vere guards and excludes attached database clients. Native
+tools use private lock storage. Harbor copies only live pages from the
+newest epoch, then checks the event and metadata counts and streaming
+digests of both ordered dumps. No event payload is logged. It checks a
+separate copy with Vere info and verifies a fresh recovery export before
+one atomic file replacement. The export can be downloaded under **Runtime
+& recovery**. Plan for two compacted pier copies plus headroom on the
+pier volume and space for an export on the backup volume. A compacted
+pier above the export format's limit is refused.
+
+The ship stays stopped. Start it manually and check login before relying
+on it. An interruption leaves a recovery hold. Use **Verify recorded
+outcome** to inspect the current pier. Preserve the recovery export and
+any private staging directory until the outcome is known. Never run two
+networked copies or roll back a ship that has processed newer events.

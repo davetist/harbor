@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"harbor/internal/config"
+	"harbor/internal/database"
 	"harbor/internal/model"
 	"harbor/internal/onboarding"
 	vr "harbor/internal/runtime"
@@ -106,12 +107,18 @@ func (s *Server) routes() {
 			fail(w, 500, "storage", "Unable to read ships.")
 			return
 		}
-		respond(w, 200, v)
+		_, toolErr := database.FindTools()
+		views := make([]shipView, 0, len(v))
+		for _, ship := range v {
+			views = append(views, s.withHealth(r.Context(), ship, toolErr == nil))
+		}
+		respond(w, 200, views)
 	})
 	s.mux.HandleFunc("GET /api/v1/ships/{id}", func(w http.ResponseWriter, r *http.Request) {
 		v, ok := s.ship(w, r)
 		if ok {
-			respond(w, 200, v)
+			_, err := database.FindTools()
+			respond(w, 200, s.withHealth(r.Context(), v, err == nil))
 		}
 	})
 	s.mux.HandleFunc("DELETE /api/v1/ships/{id}", s.removeShip)
@@ -192,12 +199,23 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body struct{}
-	if e := decode(w, r, &body); e != nil {
+	op := model.Operation(r.PathValue("operation"))
+	if op == "compact" {
+		var body struct {
+			Confirm bool `json:"confirm"`
+		}
+		if decode(w, r, &body) != nil || !body.Confirm {
+			fail(w, 422, "confirmation", "Confirm offline compaction and creation of a verified recovery export.")
+			return
+		}
+		if v.State != "stopped" || v.DesiredRunning || v.RecoveryBlocked {
+			fail(w, 409, "not_stopped", "Stop this ship before compacting.")
+			return
+		}
+	} else if e := decode(w, r, &struct{}{}); e != nil {
 		fail(w, 422, "validation", "Expected an empty action object.")
 		return
 	}
-	op := model.Operation(r.PathValue("operation"))
 	if v.RecoveryBlocked && op != "backup" {
 		fail(w, 409, "recovery_hold", v.RecoveryBlockReason)
 		return
@@ -208,7 +226,7 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch op {
-	case "start", "stop", "pack", "meld", "roll", "chop", "update", "replay", "backup":
+	case "start", "stop", "pack", "meld", "roll", "chop", "update", "replay", "backup", "compact":
 	default:
 		fail(w, 404, "not_found", "Operation not found.")
 		return

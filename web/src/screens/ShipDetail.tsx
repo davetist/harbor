@@ -1,3 +1,4 @@
+import { DatabaseHealth } from './DatabaseHealth'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { HarborClient, Host, Operation, Ship } from '../model'
 import { ErrorMessage, formatBytes, State } from '../components'
@@ -47,6 +48,7 @@ export function ShipDetail({ ship, host, client, tab, selectTab, back, run, busy
     }} onClick={() => selectTab(name.toLowerCase())}>{name}</button>)}</nav>
     <ErrorMessage message={error || (ship.recoveryBlocked && ship.recoveryBlockReason) || ship.error}/>{ship.recoveryBlocked && !ship.pierDeletionIdentity && <button className="recovery-verify" disabled={verifying || busy} aria-busy={verifying} onClick={() => void verifyRecovery()}>{verifying ? 'Verifying…' : 'Verify recorded outcome →'}</button>}
     {verifying && <p className="web-status" role="status">Verification in progress. This may take several minutes.</p>}
+    {tab !== 'terminal' && <DatabaseHealth ship={ship} run={run} busy={busy} review={tab === 'overview' ? () => selectTab('maintenance') : undefined}/>}
     {unresponsive && <aside className="web-recovery" aria-label="Ship web recovery"><p role="alert">{unresponsive}</p><div className="recovery-actions"><button disabled={opening || ship.state !== 'running'} onClick={() => void openShip()}>Try Open again</button><button disabled={busy || ship.recoveryBlocked || ship.state !== 'running' || opening} onClick={() => setConfirmingInterrupt(true)}>Interrupt current event…</button><button className="text-button" onClick={() => selectTab('terminal')}>Inspect terminal →</button></div></aside>}
     {webStatus && <p className="web-status" role="status">{webStatus}</p>}
     {confirmingInterrupt && <InterruptConfirmation ship={ship} client={client} busy={busy} cancel={() => setConfirmingInterrupt(false)} sent={() => { setConfirmingInterrupt(false); setWebStatus('Interrupt sent. Wait a moment, then try Open again to check the response.') }} responsive={() => { setConfirmingInterrupt(false); setUnresponsive(''); setWebStatus('The ship is responding again. Try Open ship.') }}/>}

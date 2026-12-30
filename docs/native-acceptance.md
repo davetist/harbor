@@ -93,3 +93,14 @@ their writers exited before removing only that trial's temporary files.
 The intended physical drive must be attached, mounted and UUID-pinned using [external storage](external-storage.md). Do not use an operator's live pier. Place a new disposable trial in a chosen folder on that drive and record its filesystem, capacity, connection/enclosure and actual allocated bytes.
 
 Verify boot/login, maintenance, export/restore and restart with the drive present. Stop Harbor and verify no writer before a normal unmount. Startup with the drive absent or a replacement UUID must refuse without creating fallback data. Disconnect, enclosure/power-loss and corruption trials require an explicitly disposable drive/partition and agreement on those destructive fault injections; they cannot be inferred from disk-image/mount fixtures. Reattach and inspect recovery holds, archive integrity and actual login before calling recovery accepted.
+
+## Event database compaction
+
+For a fresh disposable comet, pass `--compact` alongside `--lifecycle`
+to the native harness. Install the [LMDB utilities](maintenance.md#offline-event-compaction)
+first. This checks a completed compact job, a verified recovery export,
+stopped intent, restart and authenticated login before the usual lifecycle.
+For the smaller database fixture tests, also provide `mdb_load` and point
+`HARBOR_LMDB_TOOLS` at the absolute directory containing all three tools.
+The fixture tests include a held guard, a modified candidate, an unsuccessful
+inspection and an unavailable archive destination.

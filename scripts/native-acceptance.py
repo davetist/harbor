@@ -57,6 +57,7 @@ def main():
     parser.add_argument("--mode", choices=["comet", "keyfile"], default="comet")
     parser.add_argument("--key", type=pathlib.Path)
     parser.add_argument("--identity")
+    parser.add_argument("--compact", action="store_true", help="test offline event compaction and a fresh login on a disposable comet")
     parser.add_argument("--lifecycle", action="store_true", help="also Pack/Roll/Chop/export/restore/replay; not a version upgrade or power-loss test")
     args = parser.parse_args()
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine())
@@ -70,6 +71,8 @@ def main():
         parser.error(f"This host is {native}; cannot claim {args.require_platform} acceptance")
     if args.mode == "keyfile" and (not args.key or not args.identity):
         parser.error("keyfile mode needs a private disposable key path and its identity")
+    if args.compact and args.mode != "comet":
+        parser.error("compaction acceptance requires a disposable comet")
     binary = args.binary.resolve(strict=True)
     work = args.output.absolute()
     work.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -122,7 +125,7 @@ def main():
         raise RuntimeError("job timed out; state preserved")
 
     def action(ship, kind):
-        result = wait(request(f"ships/{ship}/{kind}", {})["jobId"])
+        result = wait(request(f"ships/{ship}/{kind}", {"confirm": True} if kind == "compact" else {})["jobId"])
         report["checks"][kind] = result["phase"]
         return result
 
@@ -165,7 +168,14 @@ def main():
                 assert not list((work / "data/uploads").glob("*.key"))
                 report["checks"]["stagedKeyRemoved"] = True
             login(ship)
-            action(ship, "stop"); action(ship, "start"); login(ship)
+            action(ship, "stop")
+            if args.compact:
+                action(ship, "compact")
+                stopped = request("ships/" + ship)
+                assert stopped["state"] == "stopped" and not stopped["desiredRunning"]
+                assert any(row["verified"] for row in request("ships/" + ship + "/backups"))
+                report["checks"]["compactExport"] = True
+            action(ship, "start"); login(ship)
             if args.lifecycle:
                 for operation in ["pack", "roll", "chop"]:
                     action(ship, operation)

@@ -107,12 +107,28 @@ func (e *Executor) VerifyAndReleaseHold(ctx context.Context, id model.ID) error 
 			return errors.New("the interrupted Stop did not record a running ship and stopped intent; hold remains")
 		}
 		confirmed = true
+	case "compact":
+		// Only a single atomic rename can change a stopped pier. Inspect the
+		// current copy under both locks, never retry or roll back the job.
+		if latest.Phase != "interrupted" && ship.RecoveryBlockReason != compactSyncFailure {
+			return errors.New("compaction cannot release an unrelated recovery hold")
+		}
+		if latest.PriorRunning || ship.DesiredRunning || latest.Trigger != "manual" {
+			return errors.New("interrupted compaction lacks stopped intent")
+		}
+		confirmed = true
 	case "pack", "meld", "roll", "chop":
 	default:
 		return errors.New("this interrupted operation requires recovery from a pier archive without rolling back live network history")
 	}
 	for _, p := range records {
 		if p.Operation == "verify" {
+			continue
+		}
+		if latest.Kind == "compact" {
+			if p.Kind != "utility" || p.Operation != "compact" || p.Phase != "exited" || p.ExitCode == nil {
+				return errors.New("database helper outcome uncertain")
+			}
 			continue
 		}
 		if latest.Kind == "start" {

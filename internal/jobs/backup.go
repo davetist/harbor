@@ -13,6 +13,9 @@ import (
 )
 
 func (e *Executor) EnableBackups(dir string) {
+	e.Hooks["compact"] = func(ctx context.Context, j *model.Job) error {
+		return e.compact(context.WithoutCancel(ctx), j, dir)
+	}
 	e.Hooks["backup"] = func(ctx context.Context, j *model.Job) error {
 		ship, err := e.store.GetShip(ctx, j.ShipID)
 		if err != nil {
