@@ -122,7 +122,7 @@ and upgrades must use Harbor's ownership checks, not manual binary replacement.
 
 ### Build from source
 
-Use the Go version required by `go.mod` (currently 1.27.2 or newer), Node 24.x, and
+Use the Go version required by `go.mod` (currently 1.27.5 or newer), Node 24.x, and
 npm. Python 3 is needed for packaging and acceptance scripts. From a fresh clone:
 
 ```sh

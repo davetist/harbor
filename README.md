@@ -36,7 +36,7 @@ Choose the named alpha above for the first alpha release; `main.*` prereleases a
 
 ### From source
 
-From a source checkout, install Go 1.27.2 or newer and Node 24.x, then run:
+From a source checkout, install Go 1.27.5 or newer and Node 24.x, then run:
 
 ```sh
 git clone https://github.com/davetist/harbor.git
